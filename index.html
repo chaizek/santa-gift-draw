@@ -58,7 +58,7 @@ button:disabled{opacity:.5;cursor:default}
   <section id="vHome" hidden>
     <div class="card">
       <h2>🎄 어떻게 하나요?</h2>
-      <p class="note">올해 산타는 전재산이 <b>5천원</b>이에요. 그래서 선물도 5천원 이하, 쓸모없을수록 좋아요.<br><br>1. 한 명이 방을 만들고 링크를 단톡방에 공유해요.<br>2. 각자 폰으로 들어와 이름과 짝꿍 이름을 쓰고, 선물 포장 사진과 가격을 올려요.<br>3. 모두 준비되면 지붕 위 굴뚝 사다리가 나와요. 차례가 된 사람의 굴뚝 번호를 룰렛이 정하면, 산타가 루돌프 썰매를 타고 와서 굴뚝으로 내려가요.<br>4. 도착한 벽난로의 선물을 열면 공개! 나와 내 짝꿍의 선물로 가는 굴뚝은 룰렛에 아예 안 나와요.<br>5. 마지막엔 산타 영수증과 시상식이 있어요 🧾</p>
+      <p class="note">올해 산타는 전재산이 <b>5천원</b>이에요. 그래서 선물도 5천원 이하, 쓸모없을수록 좋아요.<br><br>1. 한 명이 방을 만들고 링크를 단톡방에 공유해요.<br>2. 각자 폰으로 들어와 이름과 짝꿍 이름을 쓰고, 선물 포장 사진을 올려요.<br>3. 모두 준비되면 지붕 위 굴뚝 사다리가 나와요. 차례가 된 사람의 굴뚝 번호를 룰렛이 정하면, 산타가 루돌프 썰매를 타고 와서 굴뚝으로 내려가요.<br>4. 도착한 벽난로의 선물을 열면 공개! 나와 내 짝꿍의 선물로 가는 굴뚝은 룰렛에 아예 안 나와요.<br>5. 마지막엔 산타 영수증과 시상식이 있어요 🧾</p>
       <button class="primary" id="btnCreate">🎁 새 방 만들기</button>
     </div>
     <div class="card">
@@ -124,10 +124,7 @@ button:disabled{opacity:.5;cursor:default}
           <button class="secondary" id="btnEdit">내 정보 수정</button>
         </div>
       </div>
-      <label for="fPrice">가격 · 5천원 넘으면 산타 자격 박탈 🚨</label>
-      <div class="won"><input type="number" id="fPrice" inputmode="numeric" min="0" max="5000" step="100" placeholder="예: 3000"></div>
-      <label for="fBrag">쓸모없음 한 줄 자랑 (선택 · 선물이 열릴 때 공개)</label>
-      <input type="text" id="fBrag" maxlength="40" autocomplete="off" placeholder="예: 다이소에서 제일 쓸데없어 보였음">
+      <p class="note">5천원 이하 쓸모없는 선물의 포장 사진만 올려 주세요. 선물 설명은 직접 건네면서 해요 🎁</p>
       <div class="err" id="lobbyErr"></div>
       <button class="primary green" id="btnReady">준비 완료</button>
       <ul class="chk" id="myChk"></ul>
@@ -359,21 +356,9 @@ function shrink(file){
     img.src=u;
   });
 }
-var infoDirty=false, infoT=null;
-function infoChanged(){infoDirty=true;clearTimeout(infoT);infoT=setTimeout(saveInfo,700)}
-async function saveInfo(){
-  clearTimeout(infoT);if(!infoDirty)return;
-  var raw=$("fPrice").value.trim(),price=raw===""?null:Math.round(Number(raw));
-  if(price!=null&&(isNaN(price)||price<0)){$("lobbyErr").textContent="가격은 숫자로 적어 주세요.";return}
-  if(price!=null&&price>5000){$("lobbyErr").textContent="🚨 5천원 넘으면 산타 자격 박탈이에요! 산타 전재산이 5천원이거든요.";return}
-  infoDirty=false;$("lobbyErr").textContent="";
-  try{await rpc("set_gift_info",{p_price:price,p_brag:$("fBrag").value.trim()});await refresh()}catch(e){$("lobbyErr").textContent=e.message;infoDirty=true}
-}
-$("fPrice").addEventListener("input",infoChanged);$("fBrag").addEventListener("input",infoChanged);
-$("fPrice").addEventListener("blur",saveInfo);$("fBrag").addEventListener("blur",saveInfo);
 $("btnReady").onclick=async function(){
   var m=myself();if(!m)return;this.disabled=true;$("lobbyErr").textContent="";
-  try{if(infoDirty)await saveInfo();m=myself();await rpc("set_ready",{p_ready:!m.ready});await refresh()}catch(e){$("lobbyErr").textContent=e.message}
+  try{await rpc("set_ready",{p_ready:!m.ready});await refresh()}catch(e){$("lobbyErr").textContent=e.message}
   this.disabled=false;
 };
 var leaveArmed=false;
@@ -389,11 +374,9 @@ function renderLobby(){
   var mp=$("myPv");mp.style.backgroundImage="";mp.textContent="📷";
   if(m.photo_path){bg(mp,m.photo_path);mp.textContent=""}
   $("fileTxt").textContent=m.photo_path?"사진 바꾸기":"포장 사진 올리기";
-  if(!infoDirty&&document.activeElement!==$("fPrice"))$("fPrice").value=m.price==null?"":m.price;
-  if(!infoDirty&&document.activeElement!==$("fBrag"))$("fBrag").value=m.brag||"";
   var pt=partnerOf(m);
   var chk=$("myChk");chk.innerHTML="";
-  [[!!m.photo_path,"선물 포장 사진 올리기"],[m.price!=null,m.price!=null?"가격 "+won(m.price)+" (산타 잔액 "+won(5000-m.price)+")":"가격 적기 (5천원 이하)"],[!!pt,pt?"짝꿍 "+pt.name+" 산타님과 연결됨 💞":"짝꿍("+m.partner_name+") 연결 기다리는 중"],[m.ready,"준비 완료 누르기"]].forEach(function(x){chk.appendChild(el("li",null,(x[0]?"✅ ":"⬜ ")+x[1]))});
+  [[!!m.photo_path,"선물 포장 사진 올리기"],[!!pt,pt?"짝꿍 "+pt.name+" 산타님과 연결됨 💞":"짝꿍("+m.partner_name+") 연결 기다리는 중"],[m.ready,"준비 완료 누르기"]].forEach(function(x){chk.appendChild(el("li",null,(x[0]?"✅ ":"⬜ ")+x[1]))});
   var rb=$("btnReady");rb.textContent=m.ready?"준비 취소":"준비 완료";rb.className=m.ready?"secondary":"primary green";
   var list=$("plist");list.innerHTML="";
   players.forEach(function(p){
@@ -403,7 +386,7 @@ function renderLobby(){
     var tx=el("div","tx");tx.appendChild(el("div","nm",santaOf(p)+(p.id===meId?" (나)":"")));
     var po=partnerOf(p);tx.appendChild(el("div","sb"+(po?" ok":""),po?"💞 "+po.name+" 산타님과 커플":"⏳ "+p.partner_name+"님 기다리는 중"));
     row.appendChild(av);row.appendChild(tx);
-    var st=p.ready?"준비 완료":!p.photo_path?"사진 대기":p.price==null?"가격 대기":"준비 중";
+    var st=p.ready?"준비 완료":!p.photo_path?"사진 대기":"사진 ✔";
     row.appendChild(el("span","rd"+(p.ready?" on":""),st));
     list.appendChild(row);
   });
@@ -712,7 +695,7 @@ function buildOpen(){
   var b=el("div","box");
   var rv=el("div","reveal");if(gift)bg(rv,gift.photo_path);b.appendChild(rv);
   b.appendChild(el("div","santaq",mine?"🤔 내 산타는 누굴까?":"🤔 "+sn+"의 산타는 누굴까?"));
-  if(gift&&gift.brag){var br=el("div","brag");br.appendChild(el("small",null,"산타의 한마디"));br.appendChild(document.createTextNode("“"+gift.brag+"”"));b.appendChild(br)}
+  b.appendChild(el("div","q","선물 설명은 산타님께 직접 들어요 🎤"));
   b.appendChild(el("div","tag",pickBy(TAGS,code+room.seq)));
   scene.ov.appendChild(b);
   var below=$("pBelow");below.appendChild(progressStrip(room.turn));
@@ -735,26 +718,15 @@ function buildFinal(){
   var d=new Date(now());
   rc.appendChild(el("div","c","북극 다이소점 · "+d.getFullYear()+"."+(d.getMonth()+1)+"."+d.getDate()+" · 방 "+code));
   rc.appendChild(el("hr"));
-  var sum=0;
-  players.slice().sort(function(a,b){return(a.picked_at||"")<(b.picked_at||"")?-1:1}).forEach(function(p,i){
+    players.slice().sort(function(a,b){return(a.picked_at||"")<(b.picked_at||"")?-1:1}).forEach(function(p,i){
     var g=giftOf(p);var row=el("div","rrow");row.style.animationDelay=(i*.3)+"s";
     var ph=el("div","ph");if(g)bg(ph,g.photo_path);row.appendChild(ph);
     var t=el("div","t");t.appendChild(el("b",null,kidOf(p)+"의 산타는"));t.appendChild(el("br"));t.appendChild(document.createTextNode("🎅 "+(g?santaOf(g):"?")+"!"));
-    if(g&&g.brag)t.appendChild(el("i",null,"“"+g.brag+"”"));row.appendChild(t);
-    row.appendChild(el("div","p",g?won(g.price):"-"));rc.appendChild(row);
-    if(g)sum+=g.price||0;
+    row.appendChild(t);rc.appendChild(row);
   });
   rc.appendChild(el("hr"));
   var budget=players.length*5000;
-  [["산타 전재산 합계",won(budget),""],["쓴 돈",won(sum),""],["남은 돈 (붕어빵 각)",won(budget-sum),""],["🚑 산타 사고",(room.mishap_count||0)+"건 (산재 처리 불가)",""],["쓸모","0%","big"]].forEach(function(x){var r=el("div","tot"+(x[2]?" "+x[2]:""));r.appendChild(el("span",null,x[0]));r.appendChild(el("span",null,x[1]));rc.appendChild(r)});
-  var priced=players.filter(function(p){return p.price!=null});
-  if(priced.length){
-    var mn=Math.min.apply(null,priced.map(function(p){return p.price})),mx=Math.max.apply(null,priced.map(function(p){return p.price}));
-    var cheap=priced.filter(function(p){return p.price===mn}).map(santaOf).join(", ");
-    var pro=priced.filter(function(p){return p.price===mx}).map(santaOf).join(", ");
-    var a1=el("div","award");a1.appendChild(el("b",null,"💸 최저가 산타: "+cheap));a1.appendChild(document.createTextNode(" — "+won(mn)+"로 크리스마스를 해냄"));rc.appendChild(a1);
-    if(mx!==mn){var a2=el("div","award");a2.appendChild(el("b",null,"🎯 예산 장인: "+pro));a2.appendChild(document.createTextNode(" — 전재산 "+won(5000)+" 중 "+won(mx)+" 탕진"));rc.appendChild(a2)}
-  }
+  [["산타 전재산 합계",won(budget)+" 이하",""],["🚑 산타 사고",(room.mishap_count||0)+"건 (산재 처리 불가)",""],["환불·교환","불가",""],["쓸모","0%","big"]].forEach(function(x){var r=el("div","tot"+(x[2]?" "+x[2]:""));r.appendChild(el("span",null,x[0]));r.appendChild(el("span",null,x[1]));rc.appendChild(r)});
   rc.appendChild(el("hr"));
   rc.appendChild(el("div","c","환불·교환 불가 · 감사합니다 🎄\n내년엔 6천원 모아 올게요"));
   below.appendChild(rc);
@@ -810,7 +782,7 @@ async function refresh(){
       again=false;
       var res=await Promise.all([
         sb.from("rooms").select("code,status,start_at,phase,turn,turn_rail,turn_options,phase_at,seq,mishap,mishap_reason,mishap_frac,mishap_count,retry").eq("code",code).maybeSingle(),
-        sb.from("players").select("id,room,nickname,name,partner_name,photo_path,price,brag,ready,picked_gift,picked_at,rail,joined_at").eq("room",code).order("joined_at")
+        sb.from("players").select("id,room,nickname,name,partner_name,photo_path,ready,picked_gift,picked_at,rail,joined_at").eq("room",code).order("joined_at")
       ]);
       if(res[0].error||res[1].error)throw(res[0].error||res[1].error);
       room=res[0].data;players=res[1].data||[];byId={};players.forEach(function(p){byId[p.id]=p});
@@ -843,7 +815,7 @@ function render(){
 async function enter(){
   var c=(location.hash||"").replace("#","").trim().toUpperCase();
   if(chan){sb.removeChannel(chan);chan=null}
-  code=/^[A-Z0-9]{5}$/.test(c)?c:null;room=null;players=[];stageKey=null;scene=null;fired={};spinAsked={};editing=false;infoDirty=false;
+  code=/^[A-Z0-9]{5}$/.test(c)?c:null;room=null;players=[];stageKey=null;scene=null;fired={};spinAsked={};editing=false;
   if(!code){render();return}
   meId=store("santa_me_"+code)||null;
   await syncClock();
