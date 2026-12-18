@@ -224,8 +224,11 @@ button:disabled{opacity:.5;cursor:default}
 var SUPA_URL="https://zlcpxfskfahacdyrpxil.supabase.co";
 var SUPA_KEY="sb_publishable_dnMR8BpGtdicI9kNbazszA_0WzLRVRf";
 /* 한 차례의 시간표 (ms, 서버 phase_at 기준) */
-var T_WHO=2600, T_ROULETTE_END=7200, T_FLY=7700, T_DESCEND=8600, DESCEND_MS=4200, T_ARRIVE=T_DESCEND+DESCEND_MS;
-var AUTO_NEXT_MS=15000, STAND_IN_MS=35000, FINAL_AFTER_MS=10000;
+var NAME_SPIN=4000, T_WHO=5500;              // 이름 4초 돌고 1.5초 보여주기
+var ROULETTE_SPIN=4000, T_FLY=T_WHO+5500;      // 굴뚝 룰렛 4초 돌고 1.5초 보여주기
+var T_DESCEND=T_FLY+3000, DESCEND_MS=8000;     // 썰매 비행 3초, 산타 하강 8초
+var T_ARRIVE=T_DESCEND+DESCEND_MS, T_RETRY=23000; // 도착 22초, 사고 후 재추첨 23초 (서버와 같게)
+var AUTO_NEXT_MS=15000, STAND_IN_MS=45000, FINAL_AFTER_MS=10000;
 
 var $=function(i){return document.getElementById(i)};
 var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -653,8 +656,9 @@ function tickTurn(){
   if(e<T_WHO){
     if(s.stage!==0){s.stage=0;scene.ov.className="ov";scene.ov.innerHTML="";var b=el("div","box");b.appendChild(el("div","q","🎲 다음 차례 어린이는…?"));s.nameEl=el("div","slotname","");b.appendChild(s.nameEl);s.whoSub=el("div","q","");b.appendChild(s.whoSub);scene.ov.appendChild(b)}
     if(room.retry&&!s.retryLbl){s.retryLbl=1;s.nameEl.previousSibling.textContent="🚑 재추첨! 받을 어린이는…?";var ul=byId[room.unlucky];setText("pTtl","😈 "+(ul?kidOf(ul)+" 선물 뺏김!":"선물 뺏김!"));setText("pSub","받을 어린이를 다시 뽑아요")}
-    if(e<T_WHO-700){
-      if(e-s.lastTick>Math.min(260,60+e/10)){s.lastTick=e;var k=Math.floor(e/70)%s.pool.length;if(s.pool[k]===nm)k=(k+1)%s.pool.length;s.nameEl.textContent=s.pool[k];s.nameEl.className="slotname";void s.nameEl.offsetWidth;s.nameEl.className="slotname tick";blip()}
+    if(e<NAME_SPIN){
+      var q=e/NAME_SPIN;
+      if(e-s.lastTick>60+q*q*340){s.lastTick=e;var k=(s.tk=(s.tk||0)+1)%s.pool.length;if(s.pool[k]===nm)k=(k+1)%s.pool.length;s.nameEl.textContent=s.pool[k];s.nameEl.className="slotname";void s.nameEl.offsetWidth;s.nameEl.className="slotname tick";blip()}
     }else if(!s.whoDone){s.whoDone=1;markTurn();s.nameEl.textContent=sn;s.nameEl.className="slotname final";s.whoSub.textContent=room.retry&&room.turn===room.unlucky?"😂 또 걸렸다! 이번엔 진짜일까?":mine?"바로 나예요! 🙌":"이 어린이의 산타를 찾으러 가요";bell(1568,.35);setText("pTtl","🎯 "+sn+" 차례!")}
     return;
   }
@@ -671,7 +675,7 @@ function tickTurn(){
       s.target=Math.PI*2*6-s.idx*s.wheel.seg-jitter;
       setText("pSub",s.opts.length===1?"남은 굴뚝이 하나뿐이에요!":"룰렛이 굴뚝을 골라요");
     }
-    var t=Math.min(1,Math.max(0,(e-T_WHO)/(T_ROULETTE_END-T_WHO-300)));
+    var t=Math.min(1,Math.max(0,(e-T_WHO)/ROULETTE_SPIN));
     var rot=s.target*ease(t);s.wheel.draw(rot);
     var sg=Math.floor((rot+s.wheel.seg/2)/s.wheel.seg);if(sg!==s.lastSeg){if(s.lastSeg>=0&&t<1)blip();s.lastSeg=sg}
     if(t>=1&&!s.railDone){s.railDone=1;s.rlab.textContent="🎯 "+room.turn_rail+"번 굴뚝 당첨!";s.rlab.style.color="#c0282f";bell(2093,.4);setText("pSub",room.turn_rail+"번 굴뚝으로 산타 출동!")}
@@ -681,7 +685,7 @@ function tickTurn(){
   var path=s.path;if(!path)return;
   var cx0=path.pts[0][0];
   if(e<T_DESCEND){
-    if(s.stage!==2){s.stage=2;scene.ov.className="ov fade";setText("pTtl","🦌 루돌프 썰매 출발!");setText("pSub",room.turn_rail+"번 굴뚝으로 날아가는 중…");if(!fired["fly"+room.seq]){fired["fly"+room.seq]=1;for(var k=0;k<6;k++)sleighBell(k*.12)}}
+    if(s.stage!==2){s.stage=2;scene.ov.className="ov fade";setText("pTtl","🦌 루돌프 썰매 출발!");setText("pSub",room.turn_rail+"번 굴뚝으로 날아가는 중…");if(!fired["fly"+room.seq]){fired["fly"+room.seq]=1;for(var k=0;k<12;k++)sleighBell(k*.25)}}
     var f=(e-T_FLY)/(T_DESCEND-T_FLY);f=Math.max(0,Math.min(1,f));
     var x=W+30+(cx0-(W+30))*ease(f),y=22+Math.sin(f*Math.PI)*-8+f*(TOPY-70-22);
     scene.sleigh.style.display="";scene.sleigh.setAttribute("x",x);scene.sleigh.setAttribute("y",y);
@@ -752,7 +756,7 @@ function tickMishap(s,e,path){
     var sub=el("div","tag","무효! 선물 줬다 뺏기 😈 받을 어린이를 다시 뽑아요");b.appendChild(sub);
     scene.ov.appendChild(b);setText("pSub",kidOf(s.turn)+" 선물 뺏는 중… 😈");
   }
-  if(e>=14600)autoSpin(Math.random()*400);
+  if(e>=T_RETRY+100)autoSpin(Math.random()*400);
 }
 async function openGift(){
   try{var r=await rpc("open_capsule",{p_seq:room.seq});if(r==="not_you")toast("당첨자가 열 차례예요");else if(r==="wait")toast("산타가 아직 내려오는 중이에요");await refresh()}catch(e){toast(e.message)}
