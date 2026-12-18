@@ -291,8 +291,11 @@ function pickBy(arr,seed){return arr[hash32(seed)%arr.length]}
 if(!window.supabase){document.body.textContent="네트워크 연결을 확인하고 새로고침해 주세요.";return}
 var sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:false}});
 
-var secret=store("santa_secret");
-if(!secret||secret.length<20){var a8=new Uint8Array(24);crypto.getRandomValues(a8);secret=Array.from(a8,function(b){return("0"+b.toString(16)).slice(-2)}).join("");store("santa_secret",secret)}
+/* 테스트용: 주소에 ?p=2 처럼 붙이면 같은 브라우저에서도 다른 사람으로 들어가요 */
+var SLOT="";try{SLOT=(new URLSearchParams(location.search).get("p")||"").replace(/[^0-9a-zA-Z]/g,"").slice(0,8)}catch(e){}
+var SK=SLOT?"_p"+SLOT:"";
+var secret=store("santa_secret"+SK);
+if(!secret||secret.length<20){var a8=new Uint8Array(24);crypto.getRandomValues(a8);secret=Array.from(a8,function(b){return("0"+b.toString(16)).slice(-2)}).join("");store("santa_secret"+SK,secret)}
 
 var code=null, room=null, players=[], byId={}, meId=null, offset=0, chan=null, view=null, editing=false;
 function now(){return Date.now()+offset}
@@ -370,7 +373,7 @@ $("btnJoin").onclick=async function(){
   this.disabled=true;$("joinErr").textContent="";
   try{
     meId=await rpc("join_room",{p_nickname:nick,p_name:name,p_partner:ptn});
-    store("santa_me_"+code,meId);store("santa_profile",JSON.stringify({name:name,ptn:ptn}));
+    store("santa_me"+SK+"_"+code,meId);store("santa_profile"+SK,JSON.stringify({name:name,ptn:ptn}));
     editing=false;await refresh();
   }catch(e){$("joinErr").textContent=e.message}
   this.disabled=false;
@@ -423,13 +426,13 @@ $("btnReady").onclick=async function(){
 var leaveArmed=false;
 $("btnLeave").onclick=async function(){
   if(!leaveArmed){leaveArmed=true;this.textContent="한 번 더 누르면 방에서 나가요";var b=this;setTimeout(function(){leaveArmed=false;b.textContent="방에서 나가기"},3000);return}
-  try{await rpc("leave_room");store("santa_me_"+code,"");meId=null;await refresh()}catch(e){toast(e.message)}
+  try{await rpc("leave_room");store("santa_me"+SK+"_"+code,"");meId=null;await refresh()}catch(e){toast(e.message)}
 };
 
 function renderLobby(){
   show("vLobby");
   var m=myself();
-  $("shareUrl").value=location.href.split("#")[0]+"#"+code;
+  $("shareUrl").value=location.origin+location.pathname+"#"+code;
   var taken={};players.forEach(function(p){if(p.photo_path&&p.id!==meId)taken[p.photo_path]=1});
   var wg=$("wraps");wg.innerHTML="";
   var myPhoto=m.photo_path&&!/^wrap:/.test(m.photo_path);
@@ -864,7 +867,7 @@ var debounceT=null;
 function soon(){clearTimeout(debounceT);debounceT=setTimeout(refresh,120)}
 
 function render(){
-  $("codeLabel").textContent=code?"방 코드 "+code:"";
+  $("codeLabel").textContent=(code?"방 코드 "+code:"")+(SLOT?" · 🧪 테스트 창 "+SLOT:"");
   if(!code){show("vHome");return}
   if(!room){message("방을 찾을 수 없어요","링크가 맞는지 확인하거나 새 방을 만들어 주세요.");return}
   var m=myself();
@@ -872,7 +875,7 @@ function render(){
     stageKey=null;scene=null;
     if(!m||editing){
       show("vJoin");$("joinTitle").textContent=editing?"✏️ 내 정보 수정":"🎄 참가하기";$("btnJoin").textContent=editing?"저장하기":"입장하기";$("btnJoinCancel").hidden=!editing;
-      if(!m&&!editing&&!$("fName").value){try{var pf=JSON.parse(store("santa_profile")||"null");if(pf){$("fName").value=pf.name||"";$("fPartner").value=pf.ptn||""}}catch(e){}}
+      if(!m&&!editing&&!$("fName").value){try{var pf=JSON.parse(store("santa_profile"+SK)||"null");if(pf){$("fName").value=pf.name||"";$("fPartner").value=pf.ptn||""}}catch(e){}}
       return;
     }
     renderLobby();return;
@@ -885,7 +888,7 @@ async function enter(){
   if(chan){sb.removeChannel(chan);chan=null}
   code=/^[A-Z0-9]{5}$/.test(c)?c:null;room=null;players=[];stageKey=null;scene=null;fired={};spinAsked={};editing=false;
   if(!code){render();return}
-  meId=store("santa_me_"+code)||null;
+  meId=store("santa_me"+SK+"_"+code)||null;
   await syncClock();
   chan=sb.channel("room-"+code)
     .on("postgres_changes",{event:"*",schema:"public",table:"rooms",filter:"code=eq."+code},soon)
