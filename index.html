@@ -58,7 +58,7 @@ button:disabled{opacity:.5;cursor:default}
   <section id="vHome" hidden>
     <div class="card">
       <h2>🎄 어떻게 하나요?</h2>
-      <p class="note">올해 산타는 전재산이 <b>5천원</b>이에요. 그래서 선물도 5천원 이하, 쓸모없을수록 좋아요.<br><br>1. 한 명이 방을 만들고 링크를 단톡방에 공유해요.<br>2. 각자 폰으로 들어와 이름과 짝꿍 이름을 쓰고, 내 선물과 비슷한 포장을 골라요. 사진을 찍어 올려도 돼요.<br>3. 모두 준비되면 지붕 위 굴뚝 사다리가 나와요. 차례가 된 사람의 굴뚝 번호를 룰렛이 정하면, 산타가 루돌프 썰매를 타고 와서 굴뚝으로 내려가요.<br>4. 도착한 벽난로의 선물을 열면 공개! 나와 내 짝꿍의 선물로 가는 굴뚝은 룰렛에 아예 안 나와요.<br>5. 마지막엔 산타 영수증과 시상식이 있어요 🧾</p>
+      <p class="note">올해 산타는 전재산이 <b>5천원</b>이에요. 그래서 선물도 5천원 이하, 쓸모없을수록 좋아요.<br><br>1. 한 명이 방을 만들고 링크를 단톡방에 공유해요.<br>2. 각자 폰으로 들어와 이름과 짝꿍 이름을 쓰고, 내 선물과 비슷한 포장을 골라요. 사진을 찍어 올려도 돼요.<br>3. 모두 준비되면 지붕 위 굴뚝 사다리가 나와요. 차례가 된 사람의 굴뚝 번호를 룰렛이 정하면, 산타가 루돌프 썰매를 타고 와서 굴뚝으로 내려가요.<br>4. 도착한 벽난로의 선물을 열면 공개! 나와 내 짝꿍의 선물로 가는 굴뚝은 룰렛에 아예 안 나와요. 가끔 산타가 사고를 치면 선물을 뺏고 받을 어린이를 다시 뽑아요 😈<br>5. 마지막엔 산타 영수증과 시상식이 있어요 🧾</p>
       <button class="primary" id="btnCreate">🎁 새 방 만들기</button>
     </div>
     <div class="card">
@@ -631,6 +631,7 @@ function makeWheel(labels,size){
   return {wrap:wrap,draw:draw,seg:seg,n:n};
 }
 function ease(t){return 1-Math.pow(1-t,4)}
+function markTurn(){var st=$("turnStrip");if(!st)return;var k=0;players.forEach(function(p,i){if(p.id===room.turn&&st.children[i])st.children[i].classList.add("now")})}
 
 function buildTurn(){
   paintDone(room.turn_rail);
@@ -638,7 +639,7 @@ function buildTurn(){
   var opts=(room.turn_options||[]).slice();
   var idx=Math.max(0,opts.indexOf(room.turn_rail));
   setText("pTtl","🎲 다음 차례 어린이는…?");setText("pSub","");
-  $("pBelow").appendChild(progressStrip(room.turn));
+  var strip=progressStrip(null);strip.id="turnStrip";$("pBelow").appendChild(strip);
   var t0=new Date(room.phase_at).getTime();
   var pool=players.filter(function(p){return !p.picked_gift}).map(function(p){return p.name});
   if(pool.length<2)pool=players.map(function(p){return p.name});
@@ -651,16 +652,16 @@ function tickTurn(){
   // 1) 다음 차례는…?
   if(e<T_WHO){
     if(s.stage!==0){s.stage=0;scene.ov.className="ov";scene.ov.innerHTML="";var b=el("div","box");b.appendChild(el("div","q","🎲 다음 차례 어린이는…?"));s.nameEl=el("div","slotname","");b.appendChild(s.nameEl);s.whoSub=el("div","q","");b.appendChild(s.whoSub);scene.ov.appendChild(b)}
-    if(room.retry&&!s.whoDone){s.whoDone=1;s.nameEl.textContent=sn;s.nameEl.className="slotname final";s.whoSub.textContent="🔁 사고는 무효! 굴뚝 다시 뽑아요";s.nameEl.previousSibling.textContent="🚑 재도전!";setText("pTtl","🔁 "+sn+" 재도전!");bell(1318,.3)}
-    if(!room.retry&&e<T_WHO-700){
+    if(room.retry&&!s.retryLbl){s.retryLbl=1;s.nameEl.previousSibling.textContent="🚑 재추첨! 받을 어린이는…?";var ul=byId[room.unlucky];setText("pTtl","😈 "+(ul?kidOf(ul)+" 선물 뺏김!":"선물 뺏김!"));setText("pSub","받을 어린이를 다시 뽑아요")}
+    if(e<T_WHO-700){
       if(e-s.lastTick>Math.min(260,60+e/10)){s.lastTick=e;var k=Math.floor(e/70)%s.pool.length;if(s.pool[k]===nm)k=(k+1)%s.pool.length;s.nameEl.textContent=s.pool[k];s.nameEl.className="slotname";void s.nameEl.offsetWidth;s.nameEl.className="slotname tick";blip()}
-    }else if(!s.whoDone){s.whoDone=1;s.nameEl.textContent=sn;s.nameEl.className="slotname final";s.whoSub.textContent=mine?"바로 나예요! 🙌":"이 어린이의 산타를 찾으러 가요";bell(1568,.35);setText("pTtl","🎯 "+sn+" 차례!")}
+    }else if(!s.whoDone){s.whoDone=1;markTurn();s.nameEl.textContent=sn;s.nameEl.className="slotname final";s.whoSub.textContent=room.retry&&room.turn===room.unlucky?"😂 또 걸렸다! 이번엔 진짜일까?":mine?"바로 나예요! 🙌":"이 어린이의 산타를 찾으러 가요";bell(1568,.35);setText("pTtl","🎯 "+sn+" 차례!")}
     return;
   }
   // 2) 굴뚝 번호 룰렛
   if(e<T_FLY){
     if(s.stage!==1){
-      s.stage=1;if(!s.whoDone){setText("pTtl","🎯 "+sn+" 차례!")}
+      s.stage=1;markTurn();if(!s.whoDone){setText("pTtl","🎯 "+sn+" 차례!")}
       scene.ov.className="ov";scene.ov.innerHTML="";var b=el("div","box");
       b.appendChild(el("div","q",(mine?"내":sn+"의")+" 굴뚝은 몇 번?"));
       s.wheel=makeWheel(s.opts.map(function(o){return o+"번"}),220);b.appendChild(s.wheel.wrap);
@@ -748,8 +749,8 @@ function tickMishap(s,e,path){
     s.misBox=1;scene.ov.className="ov";scene.ov.innerHTML="";
     var b=el("div","box");b.appendChild(el("div","slotname final",m[0]+" "+m[2]));
     b.appendChild(el("div","q",m[3]));
-    var sub=el("div","tag","무효! "+kidOf(s.turn)+"가 굴뚝을 다시 뽑아요");b.appendChild(sub);
-    scene.ov.appendChild(b);setText("pSub","무효 처리 중… 🔁");
+    var sub=el("div","tag","무효! 선물 줬다 뺏기 😈 받을 어린이를 다시 뽑아요");b.appendChild(sub);
+    scene.ov.appendChild(b);setText("pSub",kidOf(s.turn)+" 선물 뺏는 중… 😈");
   }
   if(e>=14600)autoSpin(Math.random()*400);
 }
@@ -852,7 +853,7 @@ async function refresh(){
     do{
       again=false;
       var res=await Promise.all([
-        sb.from("rooms").select("code,status,start_at,phase,turn,turn_rail,turn_options,phase_at,seq,mishap,mishap_reason,mishap_frac,mishap_count,retry").eq("code",code).maybeSingle(),
+        sb.from("rooms").select("code,status,start_at,phase,turn,turn_rail,turn_options,phase_at,seq,mishap,mishap_reason,mishap_frac,mishap_count,retry,unlucky").eq("code",code).maybeSingle(),
         sb.from("players").select("id,room,nickname,name,partner_name,photo_path,ready,picked_gift,picked_at,rail,joined_at").eq("room",code).order("joined_at")
       ]);
       if(res[0].error||res[1].error)throw(res[0].error||res[1].error);
