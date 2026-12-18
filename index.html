@@ -224,11 +224,11 @@ button:disabled{opacity:.5;cursor:default}
 var SUPA_URL="https://zlcpxfskfahacdyrpxil.supabase.co";
 var SUPA_KEY="sb_publishable_dnMR8BpGtdicI9kNbazszA_0WzLRVRf";
 /* 한 차례의 시간표 (ms, 서버 phase_at 기준) */
-var NAME_SPIN=4000, T_WHO=5500;              // 이름 4초 돌고 1.5초 보여주기
-var ROULETTE_SPIN=4000, T_FLY=T_WHO+5500;      // 굴뚝 룰렛 4초 돌고 1.5초 보여주기
+var NAME_SPIN=4000, T_WHO=7000;              // 이름 4초 돌고 3초 보여주기
+var ROULETTE_SPIN=5500, T_FLY=T_WHO+7000;      // 굴뚝 룰렛 5.5초 돌고 1.5초 보여주기
 var T_DESCEND=T_FLY+3000, DESCEND_MS=8000;     // 썰매 비행 3초, 산타 하강 8초
-var T_ARRIVE=T_DESCEND+DESCEND_MS, T_RETRY=23000; // 도착 22초, 사고 후 재추첨 23초 (서버와 같게)
-var AUTO_NEXT_MS=15000, STAND_IN_MS=45000, FINAL_AFTER_MS=10000;
+var T_ARRIVE=T_DESCEND+DESCEND_MS, T_RETRY=26000; // 도착 25초, 사고 후 재추첨 26초 (서버와 같게)
+var AUTO_NEXT_MS=15000, STAND_IN_MS=50000, FINAL_AFTER_MS=10000;
 
 var $=function(i){return document.getElementById(i)};
 var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -342,6 +342,34 @@ function jingleRide(totalSec,from,until){
   for(var k=0;k<beats;k++){var w=k*b;if(w>=from&&w<until)sleighBell(w-from)}
 }
 function failSound(){[[784,0],[740,.28],[698,.56],[523,.9]].forEach(function(n,i){bell(n[0],i===3?.9:.35,n[1],.16)})}
+/* ---- 새 사운드: 오르골 멜로디 + 베이스 + 썰매 방울(노이즈) ---- */
+var master=null,noiseBuf=null;
+function outBus(a){if(!master){master=a.createDynamicsCompressor();master.threshold.value=-16;master.ratio.value=4;var g=a.createGain();g.gain.value=.95;master.connect(g);g.connect(a.destination)}return master}
+function noiseOf(a){if(!noiseBuf){noiseBuf=a.createBuffer(1,Math.floor(a.sampleRate*.6),a.sampleRate);var d=noiseBuf.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1}return noiseBuf}
+function shaker(a,t,vol,len){len=len||.09;var src=a.createBufferSource();src.buffer=noiseOf(a);var bp=a.createBiquadFilter();bp.type="bandpass";bp.frequency.value=7800;bp.Q.value=.8;var hp=a.createBiquadFilter();hp.type="highpass";hp.frequency.value=4200;var g=a.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+len);src.connect(bp);bp.connect(hp);hp.connect(g);g.connect(outBus(a));src.start(t,Math.random()*.4);src.stop(t+len+.03)}
+function tone(a,type,f,t,dur,vol,att){var o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+(att||.006));g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(outBus(a));o.start(t);o.stop(t+dur+.03)}
+function glock(a,f,t,dur,vol){tone(a,"sine",f,t,Math.max(.3,dur*1.1),vol);tone(a,"sine",f*2,t,Math.max(.15,dur*.5),vol*.22);tone(a,"triangle",f*4,t,.06,vol*.12)}
+function runAudio(){var a=actx();return a&&a.state==="running"?a:null}
+/* 썰매 비행: 지금부터 sec초 동안 방울이 커졌다가 굴뚝에 '착' (하강 음악 전에 끝남) */
+function flightSound(sec){
+  var a=runAudio();if(!a||sec<=.2)return;var t0=a.currentTime,step=.125,n=Math.floor((sec-.25)/step);
+  for(var i=0;i<n;i++){var k=i/n,v=.015+.07*Math.sin(Math.PI*Math.min(1,k*1.15));shaker(a,t0+i*step,(i%2?.6:1)*v,.07)}
+  tone(a,"sine",160,t0+sec-.12,.18,.25);tone(a,"sine",90,t0+sec-.12,.25,.2);glock(a,1568,t0+sec-.1,.4,.12);
+}
+/* 산타 하강 BGM: 징글벨 첫 소절을 120BPM으로 정확히 8초, 도착 순간 마무리 화음 */
+var Cn=523.25,Dn=587.33,En=659.25,Gn=783.99;
+var RIDE_MEL=[[En,1],[En,1],[En,2],[En,1],[En,1],[En,2],[En,1],[Gn,1],[Cn,1.5],[Dn,.5],[En,4]];
+function rideMusic(totalSec,from,until){
+  var a=runAudio();if(!a)return;var q=totalSec/16,now=a.currentTime;from=from||0;until=until==null?totalSec:until;
+  function at(t,fn){if(t>=from-1e-3&&t<until)fn(now+(t-from))}
+  var t=0;RIDE_MEL.forEach(function(n){var tt=t;at(tt,function(w){glock(a,n[0],w,n[1]*q,.16)});t+=n[1]*q});
+  for(var b=0;b<16;b++){var tb=b*q;
+    if(b%2===0)at(tb,function(w){tone(a,"triangle",b%4===0?130.81:98,w,q*.9,.22)});
+    else at(tb,function(w){[261.63,329.63,392].forEach(function(f){tone(a,"sine",f,w,q*.5,.045)})});
+    at(tb,function(w){shaker(a,w,.06,.08)});at(tb+q/2,function(w){shaker(a,w,.1,.11)});
+  }
+  if(until>=totalSec)at(totalSec-.001,function(w){[Cn,En,Gn,Cn*2].forEach(function(f,i){glock(a,f,w+.001+i*.06,.9,.13)});tone(a,"triangle",130.81,w,1,.2);shaker(a,w,.12,.3)});
+}
 function jingleShort(){var s=.16,tt=0;JINGLE.slice(0,11).forEach(function(n){bell(n[0],.5,tt,.14);tt+=n[1]*s})}
 function blip(){bell(1900,.04,0,.05)}
 
@@ -685,7 +713,7 @@ function tickTurn(){
   var path=s.path;if(!path)return;
   var cx0=path.pts[0][0];
   if(e<T_DESCEND){
-    if(s.stage!==2){s.stage=2;scene.ov.className="ov fade";setText("pTtl","🦌 루돌프 썰매 출발!");setText("pSub",room.turn_rail+"번 굴뚝으로 날아가는 중…");if(!fired["fly"+room.seq]){fired["fly"+room.seq]=1;for(var k=0;k<12;k++)sleighBell(k*.25)}}
+    if(s.stage!==2){s.stage=2;scene.ov.className="ov fade";setText("pTtl","🦌 루돌프 썰매 출발!");setText("pSub",room.turn_rail+"번 굴뚝으로 날아가는 중…");if(!fired["fly"+room.seq]){fired["fly"+room.seq]=1;flightSound((T_DESCEND-e)/1000)}}
     var f=(e-T_FLY)/(T_DESCEND-T_FLY);f=Math.max(0,Math.min(1,f));
     var x=W+30+(cx0-(W+30))*ease(f),y=22+Math.sin(f*Math.PI)*-8+f*(TOPY-70-22);
     scene.sleigh.style.display="";scene.sleigh.setAttribute("x",x);scene.sleigh.setAttribute("y",y);
@@ -698,7 +726,7 @@ function tickTurn(){
     if(s.stage!==3){
       s.stage=3;setText("pTtl","🎅 산타 하강 중!");setText("pSub","징글벨~ 징글벨~ 🔔");
       s.len=pathLen(path.pts);
-      if(!fired["ride"+room.seq]){fired["ride"+room.seq]=1;var from=(e-T_DESCEND)/1000;jingleRide(DESCEND_MS/1000,from,DESCEND_MS/1000*stopFrac)}
+      if(!fired["ride"+room.seq]){fired["ride"+room.seq]=1;var from=(e-T_DESCEND)/1000;rideMusic(DESCEND_MS/1000,from,DESCEND_MS/1000*stopFrac)}
     }
     var p=(e-T_DESCEND)/DESCEND_MS;p=Math.max(0,Math.min(stopFrac,p));
     var d=s.len*p,pt=pointAt(path.pts,d);
@@ -715,7 +743,7 @@ function tickTurn(){
     s.stage=4;scene.live.setAttribute("points",path.pts.map(function(q){return q.join(",")}).join(" "));
     var end=path.pts[path.pts.length-1];scene.santa.setAttribute("x",end[0]+16);scene.santa.setAttribute("y",end[1]+8);
     var fire=scene.fires[path.end];fire.box.setAttribute("font-size",30);
-    if(!fired["arr"+room.seq]){fired["arr"+room.seq]=1;bell(1318,.3);bell(1760,.4,.12)}
+    fired["arr"+room.seq]=1;
     setText("pTtl","🎁 선물 도착!");
     var below=$("pBelow");below.innerHTML="";
     if(mine){
